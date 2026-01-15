@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Killer Pool</title>
+
+<style>
+  :root{
+    --felt1:#2e8f6a;   /* brighter green for TV */
+    --felt2:#1f6f56;
+    --chalk:#ffffff;
+    --btnText:#0b0b0b;
+  }
+
+  * { box-sizing: border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, rgba(255,255,255,.22), transparent 55%),
+      radial-gradient(900px 700px at 50% 110%, rgba(0,0,0,.22), transparent 60%),
+      linear-gradient(180deg, var(--felt1), var(--felt2));
+    color: var(--chalk);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    padding: 18px 12px 28px;
+  }
+
+  .frame{
+    width:min(640px, 100%);
+    text-align:center;
+    position:relative;
+  }
+
+  h1{
+    margin: 10px 0 14px;
+    font-weight: 900;
+    letter-spacing: .5px;
+    text-shadow: 0 6px 16px rgba(0,0,0,.30);
+  }
+
+  .rail{
+    border-radius: 18px;
+    padding: 14px 12px 18px;
+    background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.06));
+    border: 2px solid rgba(255,255,255,.25);
+    box-shadow: 0 10px 30px rgba(0,0,0,.30);
+  }
+
+  input, button{
+    width: 92%;
+    max-width: 340px;
+    padding: 14px;
+    margin: 8px 0;
+    font-size: 20px;
+    border-radius: 16px;
+    border: none;
+  }
+
+  input{
+    background: rgba(255,255,255,.88);
+    color: #0b0b0b;
+    font-weight: 650;
+    text-align:center;
+  }
+
+  button{
+    font-weight: 900;
+    cursor:pointer;
+  }
+
+  .secondary{ background:#4fa3ff; color:#fff; }
+  .play{ background:#38d27d; color:#0b0b0b; }
+  .miss{ background:#ffb347; color:#0b0b0b; }
+  .pot{ background:#3ee6c4; color:#0b0b0b; }
+  .black{ background:#111; color:#fff; }
+
+  /* Dealing display (visible + readable on TV) */
+  #results{
+    margin-top: 10px;
+  }
+  #results h2{
+    margin: 12px 0 8px;
+    font-size: 20px;
+    text-shadow: 0 4px 10px rgba(0,0,0,.25);
+  }
+
+  .dealRow{
+    width: 92%;
+    max-width: 520px;
+    margin: 10px auto 0;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.22);
+    display:flex;
+    justify-content: space-between;
+    align-items:center;
+    gap: 12px;
+
+    opacity: 0;
+    transform: translateY(14px);
+    animation: dealIn .42s ease forwards;
+  }
+  @keyframes dealIn{
+    to{ opacity:1; transform: translateY(0); }
+  }
+  .dealName{
+    font-weight: 900;
+    text-align:left;
+    flex: 1;
+    font-size: 20px;
+  }
+  .dealCard{
+    min-width: 64px;
+    text-align:center;
+    font-weight: 950;
+    font-size: 22px;
+    padding: 6px 12px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.85);
+    color: #0b0b0b;
+    border: 1px solid rgba(0,0,0,.08);
+  }
+
+  /* GAME */
+  .nameBig{
+    font-size: clamp(42px, 8vw, 70px);
+    font-weight: 950;
+    margin: 10px 0 12px;
+    color:#fff;
+    text-shadow: 0 5px 12px rgba(0,0,0,.32);
+  }
+
+  .cardWrap{
+    display:flex;
+    justify-content:center;
+    margin: 12px 0 16px;
+  }
+
+  .card{
+    width: 240px;
+    height: 300px;
+    border-radius: 24px;
+    background:
+      radial-gradient(340px 220px at 35% 10%, rgba(255,255,255,.98), rgba(245,245,245,.92));
+    border: 2px solid #fff;
+    box-shadow: 0 12px 28px rgba(0,0,0,.32);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size: 104px;
+    font-weight: 950;
+    color:#0b0b0b;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* a little "shine" to feel less computer-ish */
+  .card::after{
+    content:"";
+    position:absolute;
+    inset:-80px;
+    background: radial-gradient(220px 160px at var(--sx, 35%) var(--sy, 20%), rgba(255,255,255,.55), transparent 60%);
+    transform: rotate(12deg);
+    opacity: .55;
+    pointer-events:none;
+  }
+
+  /* flip-ish pop animation when new shooter shows */
+  .pop{
+    animation: pop .22s ease;
+  }
+  @keyframes pop{
+    0%{ transform: scale(.96); }
+    100%{ transform: scale(1); }
+  }
+
+  .btnRow{
+    display:flex;
+    gap: 12px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .btnRow button{
+    width: min(200px, 46%);
+    max-width:none;
+  }
+
+  /* Ref UI */
+  #refBtn{
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    padding: 12px 14px;
+    border-radius: 999px;
+    font-size: 16px;
+    background: rgba(0,0,0,.35);
+    color: #fff;
+    border: 2px solid rgba(255,255,255,.35);
+    display:none;
+    z-index: 1000;
+  }
+
+  #refOverlay{
+    display:none;
+    position:fixed;
+    inset:0;
+    background: rgba(0,0,0,.92);
+    color:#fff;
+    padding: 18px;
+    z-index:2000;
+    overflow:auto;
+  }
+
+  #refPanel{
+    width:min(640px, 100%);
+    margin: 0 auto;
+    text-align:center;
+  }
+
+  #refList{
+    margin-top: 14px;
+    font-size: 20px;
+    line-height: 1.8;
+    text-align:left;
+    background: rgba(255,255,255,.12);
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.18);
+  }
+
+  .pill{
+    display:inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.12);
+    margin-left: 8px;
+    font-size: 14px;
+  }
+
+  .muted{ opacity:.78; }
+</style>
+</head>
+
+<body>
+<button id="refBtn" onclick="toggleRef()">🧑‍⚖️ Ref</button>
+
+<div class="frame">
+  <h1>🎱 Killer Pool</h1>
+
+  <div class="rail">
+
+    <!-- SETUP -->
+    <div id="setup">
+      <div id="playerList"></div>
+      <button class="secondary" onclick="addPlayer()">➕ Add Player</button>
+      <button onclick="drawCards()">🎴 Draw Cards</button>
+
+      <div id="results"></div>
+
+      <button id="startBtn" class="play" onclick="startGame()" style="display:none;">
+        ▶️ Play Game
+      </button>
+    </div>
+
+    <!-- GAME -->
+    <div id="game" style="display:none;">
+      <div class="nameBig" id="currentName"></div>
+
+      <div class="cardWrap">
+        <div class="card" id="cardFace">A</div>
+      </div>
+
+      <div class="btnRow">
+        <button class="miss" onclick="doAction('miss')">❌ Miss</button>
+        <button class="pot" onclick="doAction('pot')">🎯 Pot</button>
+        <button class="black" onclick="doAction('black')">⚫ Black Ball</button>
+      </div>
+
+      <div class="muted" style="margin-top:12px;">
+        Ref can tap 🧑‍⚖️ Ref to see lives.
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- REF OVERLAY -->
+<div id="refOverlay" onclick="toggleRef()">
+  <div id="refPanel" onclick="event.stopPropagation()">
+    <h2>🧑‍⚖️ Ref Mode</h2>
+    <div class="muted">Tap outside (or Ref) to close.</div>
+    <div id="refList"></div>
+    <button style="margin-top:12px;" onclick="toggleRef()">Close</button>
+  </div>
+</div>
+
+<script>
+  const baseDeck = ["A","K","Q","J","10","9","8","7","6","5","4","3","2"];
+
+  let players = [];        // { name, card, lives }
+  let activePlayers = [];  // indices into players[]
+  let currentIdx = null;
+
+  function addPlayer() {
+    if (document.querySelectorAll("#playerList input").length >= 13) {
+      alert("Maximum 13 players (A–2).");
+      return;
+    }
+    const input = document.createElement("input");
+    input.placeholder = "Player name";
+    document.getElementById("playerList").appendChild(input);
+  }
+
+  function shuffleDeck() {
+    const deck = [...baseDeck];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }
+
+  function drawCards() {
+    players = [];
+    activePlayers = [];
+    currentIdx = null;
+
+    const results = document.getElementById("results");
+    results.innerHTML = "<h2>Dealing Cards…</h2>";
+
+    const names = [...document.querySelectorAll("#playerList input")]
+      .map(i => i.value.trim())
+      .filter(Boolean);
+
+    if (names.length === 0) {
+      results.innerHTML = "<h2>Please enter at least 1 name.</h2>";
+      document.getElementById("startBtn").style.display = "none";
+      return;
+    }
+    if (names.length > 13) {
+      results.innerHTML = "<h2>Max 13 players.</h2>";
+      document.getElementById("startBtn").style.display = "none";
+      return;
+    }
+
+    const deck = shuffleDeck();
+    let delay = 0;
+
+    names.forEach(name => {
+      const card = deck.pop();
+      players.push({ name, card, lives: 3 });
+
+      // show the dealt list with animation, one by one
+      setTimeout(() => {
+        const row = document.createElement("div");
+        row.className = "dealRow";
+        row.innerHTML = `
+          <div class="dealName">${escapeHtml(name)}</div>
+          <div class="dealCard">${escapeHtml(card)}</div>
+        `;
+        results.appendChild(row);
+      }, delay);
+
+      delay += 260;
+    });
+
+    setTimeout(() => {
+      document.getElementById("startBtn").style.display = "inline-block";
+    }, delay + 120);
+  }
+
+  function startGame() {
+    if (players.length === 0) return;
+
+    activePlayers = players.map((_, i) => i);
+    document.getElementById("setup").style.display = "none";
+    document.getElementById("game").style.display = "block";
+    document.getElementById("refBtn").style.display = "block";
+
+    nextShooter();
+  }
+
+  function nextShooter() {
+    if (activePlayers.length === 0) {
+      document.getElementById("currentName").textContent = "Game Over";
+      document.getElementById("cardFace").textContent = "";
+      return;
+    }
+
+    currentIdx = activePlayers[Math.floor(Math.random() * activePlayers.length)];
+    const p = players[currentIdx];
+
+    document.getElementById("currentName").textContent = p.name;
+
+    const cardEl = document.getElementById("cardFace");
+    cardEl.classList.remove("pop");
+    void cardEl.offsetWidth; // reflow
+    cardEl.textContent = p.card;
+    cardEl.classList.add("pop");
+
+    refreshRefList();
+  }
+
+  function doAction(type) {
+    if (currentIdx === null) return;
+
+    const p = players[currentIdx];
+
+    if (type === "miss") {
+      p.lives -= 1;
+      if (p.lives <= 0) {
+        // silently remove (no "out" text on main screen)
+        activePlayers = activePlayers.filter(i => i !== currentIdx);
+      }
+    } else if (type === "black") {
+      p.lives += 1;
+    } else if (type === "pot") {
+      // no change
+    }
+
+    nextShooter();
+  }
+
+  // Ref Mode (Option 2)
+  function toggleRef() {
+    const o = document.getElementById("refOverlay");
+    o.style.display = (o.style.display === "block") ? "none" : "block";
+    refreshRefList();
+  }
+
+  function refreshRefList() {
+    const refList = document.getElementById("refList");
+    const activeSet = new Set(activePlayers);
+
+    refList.innerHTML = players.map((p, i) => {
+      const status = activeSet.has(i) ? "IN" : "OUT";
+      const shooter = (i === currentIdx && activeSet.has(i)) ? `<span class="pill">SHOOTER</span>` : "";
+      return `${escapeHtml(p.name)} — ${escapeHtml(p.card)} — ${p.lives} lives <span class="pill">${status}</span> ${shooter}`;
+    }).join("<br>");
+  }
+
+  // Shine follows pointer for a more "real" card feel
+  document.addEventListener("pointermove", (e) => {
+    const card = document.getElementById("cardFace");
+    const x = (e.clientX / window.innerWidth) * 100;
+    const y = (e.clientY / window.innerHeight) * 100;
+    card.style.setProperty("--sx", x + "%");
+    card.style.setProperty("--sy", y + "%");
+  });
+
+  function escapeHtml(str){
+    return String(str)
+      .replaceAll("&","&amp;")
+      .replaceAll("<","&lt;")
+      .replaceAll(">","&gt;")
+      .replaceAll('"',"&quot;")
+      .replaceAll("'","&#039;");
+  }
+
+  // Start with two inputs
+  addPlayer();
+  addPlayer();
+</script>
+</body>
+</html>
